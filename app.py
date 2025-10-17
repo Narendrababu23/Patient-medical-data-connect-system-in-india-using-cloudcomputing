@@ -98,7 +98,8 @@ class PatientRecordForm(FlaskForm):
 class Appointment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    doctor_name = db.Column(db.String(150), nullable=False)  # Changed doctor_id to doctor_name for simplicity
+    doctor_name = db.Column(db.String(150), nullable=False)
+    hospital_id = db.Column(db.Integer, db.ForeignKey('hospital.id'), nullable=False)  # Add this line
     appointment_date = db.Column(db.Date, nullable=False)
     purpose_of_appointment = db.Column(db.String(255), nullable=False)
     status = db.Column(db.String(50), default='Pending')
@@ -109,8 +110,9 @@ class Appointment(db.Model):
     gender = db.Column(db.String(10), nullable=False)
     blood_group = db.Column(db.String(5), nullable=False)
 
-    # Define relationship to access the patient data
+    # Relationships
     patient = db.relationship('User', backref='appointments')
+    hospital = db.relationship('Hospital', backref='appointments')  # Add this line for the relationship
 
 
 # AppointmentForm (Updated with all required fields)
@@ -119,13 +121,20 @@ class AppointmentForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired(), Length(min=2, max=20)])
     phone_number = StringField('Phone Number', validators=[DataRequired()])
     address = StringField('Address', validators=[DataRequired()])
-    doctor_name = StringField('Doctor Name', validators=[DataRequired()])
+    hospital_id = SelectField('Hospital', coerce=int, validators=[DataRequired()])
+    doctor_id = SelectField('Doctor', coerce=int, validators=[DataRequired()])
     purpose_of_appointment = StringField('Purpose of Appointment', validators=[DataRequired()])
     age = StringField('Age', validators=[DataRequired()])
     gender = SelectField('Gender', choices=[('Male', 'Male'), ('Female', 'Female')], validators=[DataRequired()])
     blood_group = StringField('Blood Group', validators=[DataRequired()])
     appointment_date = DateField('Appointment Date', format='%Y-%m-%d', validators=[DataRequired()])
     submit = SubmitField('Book Appointment')
+
+    def __init__(self, *args, **kwargs):
+        super(AppointmentForm, self).__init__(*args, **kwargs)
+        self.hospital_id.choices = [(hospital.id, hospital.name) for hospital in Hospital.query.all()]
+        self.doctor_id.choices = [(doctor.id, doctor.username) for doctor in User.query.filter_by(role=ROLE_DOCTOR).all()]
+
 
 
 # UpdateInfoForm (Updated with required fields for personal info update)
@@ -196,7 +205,6 @@ class GrantPermissionForm(FlaskForm):
     doctor_id = SelectField('Doctor', coerce=int)
     hospital_id = SelectField('Hospital', coerce=int)
     submit = SubmitField('Grant Permission')
-
 
 class EditRecordForm(FlaskForm):
     patient_id = SelectField('Patient', coerce=int, validators=[DataRequired()])
@@ -470,6 +478,7 @@ def create_record():
     # Populate choices for patient and hospital dropdowns
     form.patient_id.choices = [(patient.id, patient.username) for patient in User.query.filter_by(role=ROLE_PATIENT).all()]
     form.hospital_id.choices = [(hospital.id, hospital.name) for hospital in Hospital.query.all()]
+    #form.doctor_name.choices = [(doctor.username)]
 
     if form.validate_on_submit():
         record = PatientRecord(
@@ -699,7 +708,7 @@ def doctor_dashboard():
     current_time = datetime.now().date()
 
     # Create a form for canceling appointments
-    form = CancelAppointmentForm()  # You need to define this form class
+    form = CancelAppointmentForm()
 
     return render_template(
         'doctor_dashboard.html',
@@ -709,11 +718,9 @@ def doctor_dashboard():
         selected_hospital=selected_hospital,
         selected_username=selected_username,
         current_time=current_time,
-        form=form  # Pass the form to the template
+        form=form,
+        doctor_name=current_user.username  # Pass the doctor's name to the template
     )
-
-
-
 
 @app.route('/doctor_manage_records/<int:patient_id>', methods=['GET', 'POST'])
 @login_required
@@ -793,7 +800,6 @@ def patient_dashboard():
 @login_required
 def book_appointment():
     user_role = current_user.role.lower()
-    print(f"Book Appointment accessed by user with role: {current_user.role}")  # Debugging statement
     if user_role != ROLE_PATIENT:
         flash("Only patients can book an appointment.", 'danger')
         return redirect(url_for('dashboard'))
@@ -802,21 +808,43 @@ def book_appointment():
     if form.validate_on_submit():
         appointment = Appointment(
             patient_id=current_user.id,
-            doctor_name=form.doctor_name.data,
+            doctor_name=User.query.get(form.doctor_id.data).username,
+            hospital_id=form.hospital_id.data,
             appointment_date=form.appointment_date.data,
             purpose_of_appointment=form.purpose_of_appointment.data,
             email=form.email.data,
             phone_number=form.phone_number.data,
             address=form.address.data,
-            age=int(form.age.data),  # Ensure age is stored as integer
+            age=int(form.age.data),
             gender=form.gender.data,
             blood_group=form.blood_group.data,
         )
         db.session.add(appointment)
         db.session.commit()
         flash('Appointment booked successfully!', 'success')
-        return redirect(url_for('view_appointments'))  # Redirect to view appointments
+        return redirect(url_for('view_appointments'))
     return render_template('book_appointment.html', form=form)
+
+@app.route('/approve_appointment/<int:appointment_id>', methods=['POST'])
+@login_required
+def approve_appointment(appointment_id):
+    user_role = current_user.role.lower()
+    if user_role != ROLE_DOCTOR:
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('dashboard'))
+
+    appointment = Appointment.query.get_or_404(appointment_id)
+
+    # Only allow the doctor assigned to approve the appointment
+    if appointment.doctor_name != current_user.username:
+        flash("You can only approve your own appointments.", "danger")
+        return redirect(url_for('doctor_dashboard'))
+
+    appointment.status = 'Approved'
+    db.session.commit()
+
+    flash('Appointment approved successfully!', 'success')
+    return redirect(url_for('doctor_dashboard'))
 
 
 @app.route('/view_appointments', methods=['GET'])
@@ -828,8 +856,8 @@ def view_appointments():
     # Loop through each appointment and update the status if the date is in the past
     for appointment in appointments:
         if appointment.appointment_date < current_time:
-            if appointment.status != 'Expired':
-                appointment.status = 'Expired'
+            if appointment.status != 'Completed':
+                appointment.status = 'Completed'
                 db.session.commit()  # Save the status update
 
     return render_template('view_appointments.html', appointments=appointments, current_time=current_time)
@@ -939,6 +967,14 @@ def update_personal_info():
 
     return render_template('update_personal_info.html', form=form)
 
+from flask_wtf import FlaskForm
+from wtforms import HiddenField, SubmitField
+
+# Define CancelAppointmentForm to include a hidden field
+class CancelAppointmentForm(FlaskForm):
+    appointment_id = HiddenField('appointment_id')
+    submit = SubmitField('Cancel Appointment')
+
 
 # Cancel Appointment route (Allows patients or doctors to cancel an appointment if it's before the appointment date)
 @app.route('/cancel_appointment/<int:appointment_id>', methods=['POST'])
@@ -949,16 +985,13 @@ def cancel_appointment(appointment_id):
 
     print(f"Cancel Appointment accessed by user with role: {current_user.role}")  # Debugging statement
 
-    # Check if the appointment exists and the user is authorized to cancel it
+    # Ensure the user is authorized to cancel the appointment
     if (user_role == ROLE_PATIENT and appointment.patient_id == current_user.id) or \
        (user_role == ROLE_DOCTOR and appointment.doctor_name == current_user.username):
-        # Check if the appointment date is in the future or today
-        if appointment.appointment_date >= date.today():
-            db.session.delete(appointment)
-            db.session.commit()
-            flash('Appointment cancelled successfully!', 'success')
-        else:
-            flash('Cannot cancel an appointment after the scheduled date.', 'danger')
+        # Update the appointment status to "Cancelled"
+        appointment.status = "Cancelled"
+        db.session.commit()
+        flash('Appointment cancelled successfully!', 'success')
     else:
         flash('Unauthorized action or appointment does not exist.', 'danger')
 

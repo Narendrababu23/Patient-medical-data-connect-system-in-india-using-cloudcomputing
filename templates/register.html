@@ -5,56 +5,93 @@
 {% block content %}
     <div class="register-container">
         <div class="register-box">
-            <h1 class="text-center">Join Us</h1>
-            <p class="text-center">Create your account</p>
+            <h1 class="text-center fw-bold">Join Us</h1>
+            <p class="text-center text-light">Create your account</p>
             <form method="POST" action="">
                 {{ form.hidden_tag() }}
-                <div class="form-group">{{ form.username.label }} {{ form.username }}</div>
-                <div class="form-group">{{ form.email.label }} {{ form.email }}</div>
-                <div class="form-group">{{ form.password.label }} {{ form.password }}</div>
-                <div class="form-group">{{ form.confirm_password.label }} {{ form.confirm_password }}</div>
-                <div class="form-group">{{ form.role.label }} {{ form.role }}</div>
+                <div class="form-group">
+                    <label class="form-label fw-semibold text-white">👤 Username</label>
+                    {{ form.username(class="form-control form-input", placeholder="Enter your username") }}
+                </div>
+                <div class="form-group">
+                    <label class="form-label fw-semibold text-white">📧 Email</label>
+                    {{ form.email(class="form-control form-input", placeholder="Enter your email") }}
+                </div>
+                <div class="form-group">
+                    <label class="form-label fw-semibold text-white">🔑 Password</label>
+                    {{ form.password(class="form-control form-input", placeholder="Enter your password") }}
+                </div>
+                <div class="form-group">
+                    <label class="form-label fw-semibold text-white">🔄 Confirm Password</label>
+                    {{ form.confirm_password(class="form-control form-input", placeholder="Confirm your password") }}
+                </div>
+                <div class="form-group">
+                    <label class="form-label fw-semibold text-white">⚡ Role</label>
+                    {{ form.role(class="form-control form-input") }}
+                </div>
                 <div class="text-center">
-                    <button type="submit" class="btn btn-primary btn-block">{{ form.submit.label }}</button>
+                    <button type="submit" class="btn btn-glass btn-block mt-3">{{ form.submit.label }}</button>
                 </div>
             </form>
         </div>
     </div>
 
     <style>
+        /* Fullscreen Background */
         .register-container {
-            background-image: url('/static/images/register-bg.jpg');
-            background-size: cover;
-            background-position: center;
+            background: url('/static/images/register-bg.jpg') no-repeat center center / cover;
             height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
         }
 
+        /* Dark Glassmorphic Register Box */
         .register-box {
-            background: rgba(255, 255, 255, 0.9);
-            padding: 30px;
+            background: rgba(0, 0, 0, 0.4); /* Darker background */
+            backdrop-filter: blur(18px);
+            padding: 35px;
+            border-radius: 18px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            width: 420px;
+            text-align: center;
+        }
+
+        /* Input Fields */
+        .form-input {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            padding: 12px;
             border-radius: 10px;
-            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
-            width: 400px;
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        .form-group input {
-            width: 100%;
-            padding: 10px;
-            border-radius: 5px;
-            border: 1px solid #ccc;
-        }
-
-        .btn-block {
-            width: 100%;
-            padding: 10px;
+            color: white;
             font-size: 16px;
+            text-align: center;
+        }
+
+        .form-input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .form-input:focus {
+            border: 1px solid #ffde59;
+            outline: none;
+        }
+
+        /* Buttons */
+        .btn-glass {
+            background: rgba(255, 255, 255, 0.25);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 12px;
+            width: 100%;
+            font-size: 16px;
+            transition: all 0.3s ease-in-out;
+        }
+
+        .btn-glass:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: translateY(-3px);
         }
     </style>
 {% endblock %}

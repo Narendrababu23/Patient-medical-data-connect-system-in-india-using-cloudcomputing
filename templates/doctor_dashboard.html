@@ -1,15 +1,14 @@
 {% extends "base.html" %}
-
 {% block title %}Doctor Dashboard{% endblock %}
-
 {% block content %}
 <div class="container mt-5">
-    <h1>Doctor Dashboard</h1>
+    <!-- <h1>Doctor Dashboard</h1>-->
+
+    <h1>Hello! Dr. {{ doctor_name }}</h1>
 
     <!-- Filter Form -->
     <form method="GET" action="{{ url_for('doctor_dashboard') }}" class="mb-3">
         <div class="row">
-            <!-- Filter by Hospital -->
             <div class="col-md-6">
                 <label for="hospital">Filter by Hospital:</label>
                 <select name="hospital" id="hospital" class="form-control" onchange="this.form.submit()">
@@ -21,8 +20,6 @@
                     {% endfor %}
                 </select>
             </div>
-
-            <!-- Filter by Username -->
             <div class="col-md-6">
                 <label for="username">Filter by Username:</label>
                 <input type="text" name="username" class="form-control" placeholder="Enter username" value="{{ selected_username }}">
@@ -31,13 +28,12 @@
         <div class="row mt-3">
             <div class="col-md-6">
                 <button type="submit" class="btn btn-primary">Apply Filters</button>
-                <!-- Add new patient record button beside apply filters -->
                 <a href="{{ url_for('create_record') }}" class="btn btn-primary">Add New Patient Record</a>
             </div>
         </div>
     </form>
 
-    <!-- Patient List -->
+    <!-- Patients Section -->
     <h3>Patients Treated</h3>
     <table class="table table-bordered">
         <thead>
@@ -77,17 +73,32 @@
             <tr>
                 <td>{{ appointment.appointment_date }}</td>
                 <td>{{ appointment.patient.username }}</td>
-                <td>{{ 'Expired' if appointment.appointment_date < current_time else 'Upcoming' }}</td>
                 <td>
-                    <form action="{{ url_for('cancel_appointment', appointment_id=appointment.id) }}" method="POST">
+                    {% if appointment.status == 'Approved' and appointment.appointment_date < current_time %}
+                        Completed
+                    {% elif appointment.status == 'Approved' %}
+                        Approved
+                    {% elif appointment.status == 'Pending' %}
+                        Pending
+                    {% elif appointment.status == 'Cancelled' %}
+                        Cancelled
+                    {% endif %}
+                </td>
+                <td>
+                    {% if appointment.status == 'Pending' %}
+                        <form action="{{ url_for('approve_appointment', appointment_id=appointment.id) }}" method="POST" style="display:inline;">
+                            {{ form.hidden_tag() }}
+                            <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                        </form>
+                    {% endif %}
+                    <form action="{{ url_for('cancel_appointment', appointment_id=appointment.id) }}" method="POST" style="display:inline;">
                         {{ form.hidden_tag() }}
-                        <button type="submit" class="btn btn-danger">Cancel Appointment</button>
+                        <button type="submit" class="btn btn-danger btn-sm">Cancel Appointment</button>
                     </form>
                 </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-
 </div>
 {% endblock %}
